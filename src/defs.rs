@@ -141,6 +141,17 @@ pub open spec fn enabled<T>(action_pred: ActionPred<T>) -> StatePred<T> {
 }
 
 // Returns a temporal predicate that is satisfied
+// iff `always(lift_state(state_pred))` getting satisfied leads to `lift_action(action_pred)` getting satisfied.
+//
+// It says whether it is *always* the case that if the state predicate *always* holds, the action *eventually* happens.
+//
+// This is the same as `<>[]P => []<>A`, as shown for weak fairness below:
+// the action happens *infinitely often* if the state predicate holds *from some point on*.
+pub open spec fn generalized_weak_fairness<T>(state_pred: StatePred<T>, action_pred: ActionPred<T>) -> TempPred<T> {
+    always(lift_state(state_pred)).leads_to(lift_action(action_pred))
+}
+
+// Returns a temporal predicate that is satisfied
 // iff `always(lift_state(enabled(action_pred)))` getting satisfied leads to `lift_action(action_pred)` getting satisfied.
 //
 // It says whether it is *always* the case that if the action is *always* enabled, the action *eventually* happens.
@@ -155,8 +166,9 @@ pub open spec fn enabled<T>(action_pred: ActionPred<T>) -> StatePred<T> {
 // == []<>(~E(A) \/ A)      <--- apply eventually_or
 // == []<>~E(A) \/ []<>A    <--- apply always_eventually_distrib
 // == []<>A \/ []<>~E(A)
+// == <>[]E(A) => []<>A
 pub open spec fn weak_fairness<T>(action_pred: ActionPred<T>) -> TempPred<T> {
-    always(lift_state(enabled(action_pred))).leads_to(lift_action(action_pred))
+    generalized_weak_fairness(enabled(action_pred), action_pred)
 }
 
 // `⋅` for actions in TLA+.
