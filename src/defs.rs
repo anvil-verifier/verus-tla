@@ -130,6 +130,22 @@ pub open spec fn stable<T>(temp_pred: TempPred<T>) -> TempPred<T> {
     TempPred::new(|ex: Execution<T>| temp_pred.implies(always(temp_pred)).satisfied_by(ex))
 }
 
+// `|=` for temporal predicates in TLA+.
+// Returns true iff `temp_pred` is satisfied by all possible executions (behaviors).
+//
+// Defined in 3.3.
+pub open spec fn valid<T>(temp_pred: TempPred<T>) -> bool {
+    forall |ex: Execution<T>| temp_pred.satisfied_by(ex)
+}
+
+pub open spec fn true_pred<T>() -> TempPred<T> {
+    lift_state(|s: T| true)
+}
+
+pub open spec fn false_pred<T>() -> TempPred<T> {
+    not(true_pred())
+}
+
 // Returns a state predicate that is satisfied
 // iff `action_pred` can be satisfied by any possible following state and the current state
 //
@@ -171,6 +187,22 @@ pub open spec fn weak_fairness<T>(action_pred: ActionPred<T>) -> TempPred<T> {
     generalized_weak_fairness(enabled(action_pred), action_pred)
 }
 
+// Returns a temporal predicate that is satisfied
+// iff `always(eventually(lift_state(state_pred)))` getting satisfied implies `always(eventually(lift_action(action_pred)))` getting satisfied.
+//
+// It says whether the action happens *infinitely often* if the state predicate holds *infinitely often*.
+pub open spec fn generalized_strong_fairness<T>(state_pred: StatePred<T>, action_pred: ActionPred<T>) -> TempPred<T> {
+    always(eventually(lift_state(state_pred))).implies(always(eventually(lift_action(action_pred))))
+}
+
+// Returns a temporal predicate that is satisfied
+// iff `always(eventually(lift_state(enabled(action_pred))))` getting satisfied implies `always(eventually(lift_action(action_pred)))` getting satisfied.
+//
+// It says whether the action happens *infinitely often* if the action is enabled *infinitely often*.
+pub open spec fn strong_fairness<T>(action_pred: ActionPred<T>) -> TempPred<T> {
+    generalized_strong_fairness(enabled(action_pred), action_pred)
+}
+
 // `⋅` for actions in TLA+.
 // Returns an action predicate that is satisfied iff an `a` step followed by a `b` step leads from the current state to the next state.
 pub open spec fn action_compose<T>(a: ActionPred<T>, b: ActionPred<T>) -> ActionPred<T> {
@@ -205,22 +237,6 @@ pub open spec fn can_enable<T>(next: ActionPred<T>, action_pred: ActionPred<T>) 
 }
 
 // Returns a temporal predicate that is satisfied
-// iff `always(eventually(lift_state(state_pred)))` getting satisfied implies `always(eventually(lift_action(action_pred)))` getting satisfied.
-//
-// It says whether the action happens *infinitely often* if the state predicate holds *infinitely often*.
-pub open spec fn generalized_strong_fairness<T>(state_pred: StatePred<T>, action_pred: ActionPred<T>) -> TempPred<T> {
-    always(eventually(lift_state(state_pred))).implies(always(eventually(lift_action(action_pred))))
-}
-
-// Returns a temporal predicate that is satisfied
-// iff `always(eventually(lift_state(enabled(action_pred))))` getting satisfied implies `always(eventually(lift_action(action_pred)))` getting satisfied.
-//
-// It says whether the action happens *infinitely often* if the action is enabled *infinitely often*.
-pub open spec fn strong_fairness<T>(action_pred: ActionPred<T>) -> TempPred<T> {
-    generalized_strong_fairness(enabled(action_pred), action_pred)
-}
-
-// Returns a temporal predicate that is satisfied
 // iff `always(eventually(lift_state(can_enable(next, action_pred))))` getting satisfied implies `always(eventually(lift_action(action_pred)))` getting satisfied.
 //
 // It says whether the action happens *infinitely often* if the system can enable the action *infinitely often*.
@@ -229,22 +245,6 @@ pub open spec fn strong_fairness<T>(action_pred: ActionPred<T>) -> TempPred<T> {
 // Defined in "Fairness and Hyperfairness" (Lamport, 2000).
 pub open spec fn hyperfairness<T>(next: ActionPred<T>, action_pred: ActionPred<T>) -> TempPred<T> {
     generalized_strong_fairness(can_enable(next, action_pred), action_pred)
-}
-
-// `|=` for temporal predicates in TLA+.
-// Returns true iff `temp_pred` is satisfied by all possible executions (behaviors).
-//
-// Defined in 3.3.
-pub open spec fn valid<T>(temp_pred: TempPred<T>) -> bool {
-    forall |ex: Execution<T>| temp_pred.satisfied_by(ex)
-}
-
-pub open spec fn true_pred<T>() -> TempPred<T> {
-    lift_state(|s: T| true)
-}
-
-pub open spec fn false_pred<T>() -> TempPred<T> {
-    not(true_pred())
 }
 
 }
