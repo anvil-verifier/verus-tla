@@ -12,10 +12,19 @@ on:
   pull_request:
   merge_group:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to crates.io, pinned to the latest Verus release
+        type: boolean
+        default: false
   schedule:
     - cron: "0 7 * * *" # Catch breakage from upstream Verus `main`
 
+permissions:
+  contents: read
+
 jobs:
+  # Verus `main`, which is what the git `vstd` dependency resolves to.
   verify:
     runs-on: ubuntu-24.04
     steps:
@@ -48,3 +57,86 @@ jobs:
           . "$HOME/.cargo/env"
           export PATH="$PATH:$HOME/verus"
           cargo verus focus --lib -- --time
+
+  # the crate is pinned to the exact `vstd` version matching and verified with the latest Verus release
+  # Before releasing, bump `version` in `Cargo.toml` on `main`.
+  release:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash # -eo pipefail
+    outputs:
+      verus: ${{ steps.verus.outputs.verus }}
+      vstd: ${{ steps.verus.outputs.vstd }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the latest Verus release
+        id: verus
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --repo verus-lang/verus --json tagName --jq .tagName)
+          vstd=$(gh api -H "Accept: application/vnd.github.raw" \
+            "repos/verus-lang/verus/contents/source/vstd/Cargo.toml?ref=$tag" \
+            | sed -n 's/^version = "\(.*\)"$/\1/p')
+          echo "Verus $tag ships vstd $vstd"
+          echo "verus=${tag#release/}" >> "$GITHUB_OUTPUT"
+          echo "vstd=$vstd" >> "$GITHUB_OUTPUT"
+
+          gh release download "$tag" --repo verus-lang/verus --pattern '*-x86-linux.zip' --output verus.zip
+          unzip -q verus.zip -d "$HOME"
+          rm verus.zip
+          echo "$HOME/verus-x86-linux" >> "$GITHUB_PATH"
+          rustup toolchain install # for cargo, from rust-toolchain.toml
+          rustup toolchain install "$(jq -r .verus.toolchain "$HOME/verus-x86-linux/version.json" | cut -d' ' -f1)"
+
+      - name: Pin vstd to the crates.io version this Verus release ships
+        run: cargo add "vstd@=$VSTD"
+        env:
+          VSTD: ${{ steps.verus.outputs.vstd }}
+
+      - name: Verify temporal logic library and examples
+        run: |
+          cargo verus verify --lib
+          cargo verus verify --examples
+
+      - name: Check that the crate packages and builds with plain cargo
+        run: cargo package --allow-dirty
+
+  # Only when run manually on `main` with "publish" ticked.
+  publish:
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    needs: release
+    runs-on: ubuntu-24.04
+    environment: crates-io
+    permissions:
+      contents: write # create the release tag
+      id-token: write # crates.io Trusted Publishing (OIDC), no stored token
+    env:
+      VERUS: ${{ needs.release.outputs.verus }}
+      VSTD: ${{ needs.release.outputs.vstd }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Pin vstd to the version verified in the release job
+        run: |
+          rustup toolchain install
+          cargo add "vstd@=$VSTD"
+
+      - name: Authenticate with crates.io
+        id: auth
+        uses: rust-lang/crates-io-auth-action@v1
+
+      - name: Publish
+        run: cargo publish --allow-dirty --no-verify
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+      - name: Tag the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          gh release create "v$version" --target "$GITHUB_SHA" --title "v$version" \
+            --notes "Verified with Verus release \`$VERUS\`; depends on \`vstd = \"=$VSTD\"\`."

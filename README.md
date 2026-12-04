@@ -20,13 +20,23 @@ pub struct Execution<T> {
 
 ## Usage
 
+From crates.io:
+
+```toml
+[dependencies]
+vstd = "=0.0.0-2026-11-29-0413"
+verus_temporal_logic = "=0.1.0"
+```
+
+Each `vstd` version only works with the Verus release it ships with, so each release of this crate is verified against one Verus release and depends on exactly that `vstd` version. The [releases page](https://github.com/anvil-verifier/verus-tla/releases) lists the Verus release and `vstd` version for every version of this crate; use the one that matches your Verus.
+
+To follow Verus `main` instead, use both crates from git and build Verus following [`BUILD.md`](https://github.com/verus-lang/verus/blob/main/BUILD.md). The `main` branch of this repository is verified against Verus `main` every night.
+
 ```toml
 [dependencies]
 vstd = { git = "https://github.com/verus-lang/verus.git" }
 verus_temporal_logic = { git = "https://github.com/anvil-verifier/verus-tla" }
 ```
-
-Build your local Verus binary following the instructions in [`BUILD.md`](https://github.com/verus-lang/verus/blob/main/BUILD.md) from the `main` branch of Verus.
 
 ## Example
 
