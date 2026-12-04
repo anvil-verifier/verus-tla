@@ -23,7 +23,7 @@ pub struct Execution<T> {
 ```toml
 [dependencies]
 vstd = "=0.0.0-2026-11-29-0413"
-verus_temporal_logic = "=0.1.0"
+verus_temporal_logic = "=0.1.1"
 ```
 
 The [releases page](https://github.com/anvil-verifier/verus-tla/releases) lists the Verus release and `vstd` version for every version of this crate. Use the one that matches your Verus.
