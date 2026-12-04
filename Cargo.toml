@@ -4,8 +4,15 @@ version = "0.1.0"
 edition = "2021"
 license = "MIT"
 description = "A Verus embedding of TLA+ temporal logic, ported from the Anvil verifier."
+repository = "https://github.com/anvil-verifier/verus-tla"
+readme = "README.md"
+keywords = ["verus", "verification", "tla", "temporal-logic", "formal-methods"]
+categories = ["development-tools", "mathematics"]
+exclude = ["/.github"]
 
 [dependencies]
+# This repository tracks Verus `main`. For crates.io, CI replaces this with the
+# exact vstd version of the Verus release it verified against
 vstd = { git = "https://github.com/verus-lang/verus.git" }
 
 [package.metadata.verus]
