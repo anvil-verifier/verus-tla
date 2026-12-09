@@ -20,15 +20,15 @@ pub struct Execution<T> {
 
 ## Usage
 
+Requires Verus release [0.2026.09.20](https://github.com/verus-lang/verus/releases/tag/release/0.2026.09.20.aef82ed) or later. Pin `vstd` to the version of your Verus release.
+
 ```toml
 [dependencies]
-vstd = "=0.0.0-2026-11-29-0413"
-verus_temporal_logic = "=0.1.1"
+vstd = "=0.0.0-2026-12-06-0432"
+verus_temporal_logic = "0.1.2"
 ```
 
-The [releases page](https://github.com/anvil-verifier/verus-tla/releases) lists the Verus release and `vstd` version for every version of this crate. Use the one that matches your Verus.
-
-To follow Verus `main` instead, use both crates from git and build Verus following [`BUILD.md`](https://github.com/verus-lang/verus/blob/main/BUILD.md). The `main` branch of this repository is verified against Verus `main` every night.
+To follow Verus `main` instead, build Verus following [`BUILD.md`](https://github.com/verus-lang/verus/blob/main/BUILD.md) and use both crates from git:
 
 ```toml
 [dependencies]

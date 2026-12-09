@@ -1,6 +1,6 @@
 [package]
 name = "verus_temporal_logic"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 license = "MIT"
 description = "A Verus embedding of TLA+ temporal logic, ported from the Anvil verifier."
@@ -11,8 +11,8 @@ categories = ["development-tools", "mathematics"]
 exclude = ["/.github"]
 
 [dependencies]
-# This repository tracks Verus `main`. For crates.io, CI replaces this with the
-# exact vstd version of the Verus release it verified against
+# This repository tracks Verus `main`. For crates.io, CI replaces this with a
+# minimum vstd version (see MIN_VERUS in .github/workflows/ci.yml).
 vstd = { git = "https://github.com/verus-lang/verus.git" }
 
 [package.metadata.verus]

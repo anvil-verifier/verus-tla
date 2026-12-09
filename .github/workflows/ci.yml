@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish to crates.io, pinned to the latest Verus release
+        description: Publish to crates.io
         type: boolean
         default: false
   schedule:
@@ -22,6 +22,11 @@ on:
 
 permissions:
   contents: read
+
+env:
+  # The oldest supported Verus release. The published crate requires at least
+  # the `vstd` version this release ships.
+  MIN_VERUS: 0.2026.09.20.aef82ed
 
 jobs:
   # Verus `main`, which is what the git `vstd` dependency resolves to.
@@ -65,23 +70,27 @@ jobs:
     defaults:
       run:
         shell: bash # -eo pipefail
-    outputs:
-      verus: ${{ steps.verus.outputs.verus }}
-      vstd: ${{ steps.verus.outputs.vstd }}
+    strategy:
+      fail-fast: false
+      matrix:
+        verus: [minimum, latest]
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install the latest Verus release
+      - name: Install the ${{ matrix.verus }} Verus release
         id: verus
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=$(gh release view --repo verus-lang/verus --json tagName --jq .tagName)
+          if [ "${{ matrix.verus }}" = minimum ]; then
+            tag="release/$MIN_VERUS"
+          else
+            tag=$(gh release view --repo verus-lang/verus --json tagName --jq .tagName)
+          fi
           vstd=$(gh api -H "Accept: application/vnd.github.raw" \
             "repos/verus-lang/verus/contents/source/vstd/Cargo.toml?ref=$tag" \
             | sed -n 's/^version = "\(.*\)"$/\1/p')
           echo "Verus $tag ships vstd $vstd"
-          echo "verus=${tag#release/}" >> "$GITHUB_OUTPUT"
           echo "vstd=$vstd" >> "$GITHUB_OUTPUT"
 
           gh release download "$tag" --repo verus-lang/verus --pattern '*-x86-linux.zip' --output verus.zip
@@ -113,16 +122,22 @@ jobs:
     permissions:
       contents: write # create the release tag
       id-token: write # crates.io Trusted Publishing (OIDC), no stored token
-    env:
-      VERUS: ${{ needs.release.outputs.verus }}
-      VSTD: ${{ needs.release.outputs.vstd }}
+    defaults:
+      run:
+        shell: bash # -eo pipefail
     steps:
       - uses: actions/checkout@v7
 
-      - name: Pin vstd to the version verified in the release job
+      - name: Require at least the vstd version the minimum Verus release ships
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          vstd=$(gh api -H "Accept: application/vnd.github.raw" \
+            "repos/verus-lang/verus/contents/source/vstd/Cargo.toml?ref=release/$MIN_VERUS" \
+            | sed -n 's/^version = "\(.*\)"$/\1/p')
           rustup toolchain install
-          cargo add "vstd@=$VSTD"
+          cargo add "vstd@>=$vstd"
+          echo "VSTD=$vstd" >> "$GITHUB_ENV"
 
       - name: Authenticate with crates.io
         id: auth
@@ -139,4 +154,4 @@ jobs:
         run: |
           version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
           gh release create "v$version" --target "$GITHUB_SHA" --title "v$version" \
-            --notes "Verified with Verus release \`$VERUS\`; depends on \`vstd = \"=$VSTD\"\`."
+            --notes "Requires Verus release \`$MIN_VERUS\` or later (\`vstd = \">=$VSTD\"\`)."
